@@ -440,11 +440,15 @@ module RubyLLM
               nil
             elsif content_type&.include?("application/json")
               response_body = response.respond_to?(:body) ? response.body.to_s : "{}"
-              if response_body == "null" # Fix related to official MCP Ruby SDK implementation
-                response_body = "{}"
-              end
-
-              json_response = parse_and_validate_http_response(response_body)
+              # Notifications (e.g. notifications/initialized) must not expect a JSON-RPC
+              # response. Some servers reply with null, {}, or an empty body instead of
+              # 202/no body; treat those as successful no-content rather than validating
+              # them as envelopes (see #155 and the MCP Ruby SDK null quirk from #72).
+              json_response = if empty_notification_response_body?(response_body)
+                                {}
+                              else
+                                parse_and_validate_http_response(response_body)
+                              end
               result = RubyLLM::MCP::Result.new(json_response, session_id: @session_id)
 
               if request_id
@@ -926,6 +930,11 @@ module RubyLLM
             end
 
             event_data
+          end
+
+          def empty_notification_response_body?(response_body)
+            stripped = response_body.to_s.strip
+            stripped.empty? || stripped == "null" || stripped == "{}"
           end
 
           def parse_and_validate_http_response(response_body)
