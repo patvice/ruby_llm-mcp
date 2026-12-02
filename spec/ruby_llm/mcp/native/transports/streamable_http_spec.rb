@@ -791,6 +791,32 @@ RSpec.describe RubyLLM::MCP::Native::Transports::StreamableHTTP do
         end.to raise_error(RubyLLM::MCP::Errors::TransportError, /Invalid JSON-RPC envelope/)
       end
 
+      # Regression for #155: servers may answer notifications/initialized with {}, null,
+      # or an empty body instead of 202. Those are not JSON-RPC envelopes and must not crash.
+      shared_examples "accepts empty notification HTTP body" do |body|
+        it "treats #{body.inspect} as successful no-content for notifications/initialized" do
+          stub_request(:post, TestServerManager::HTTP_SERVER_URL)
+            .to_return(
+              status: 200,
+              headers: { "Content-Type" => "application/json" },
+              body: body
+            )
+
+          result = transport.request(
+            { "jsonrpc" => "2.0", "method" => "notifications/initialized" },
+            wait_for_response: false
+          )
+
+          expect(result).to be_a(RubyLLM::MCP::Result)
+          expect(result.response).to eq({})
+          expect(result.error?).to be(false)
+        end
+      end
+
+      include_examples "accepts empty notification HTTP body", "{}"
+      include_examples "accepts empty notification HTTP body", "null"
+      include_examples "accepts empty notification HTTP body", ""
+
       it "handles request without ID gracefully" do
         session_id = SecureRandom.uuid
 
