@@ -10,7 +10,7 @@ module RubyLLM
       # @note This class is not thread-safe. Each thread should use its own instance.
       class OAuthProvider
         attr_reader :server_url
-        attr_accessor :redirect_uri, :scope, :logger, :storage, :grant_type
+        attr_accessor :redirect_uri, :scope, :logger, :storage, :grant_type, :authorization_params
 
         # Normalize server URL for consistent comparison
         # @param url [String] raw URL
@@ -36,13 +36,15 @@ module RubyLLM
         end
 
         def initialize(server_url:, redirect_uri: "http://localhost:8080/callback", scope: nil, logger: nil, # rubocop:disable Metrics/ParameterLists
-                       storage: nil, grant_type: :authorization_code)
+                       storage: nil, grant_type: :authorization_code, authorization_params: {})
           self.server_url = server_url
           self.redirect_uri = redirect_uri
           self.scope = scope
           self.logger = logger || MCP.logger
           self.storage = storage || MemoryStorage.new
           self.grant_type = grant_type.to_sym
+          # Extra query parameters for the authorization URL, e.g. Google's access_type: "offline"
+          self.authorization_params = authorization_params || {}
           validate_redirect_uri!(redirect_uri)
 
           # Initialize HTTP client
@@ -123,7 +125,8 @@ module RubyLLM
             redirect_uri,
             scope,
             resource_metadata: hint,
-            https_validator: method(:validate_https_endpoint)
+            https_validator: method(:validate_https_endpoint),
+            authorization_params: authorization_params
           )
         end
 
