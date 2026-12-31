@@ -25,7 +25,7 @@ module RubyLLM
           # @param resource_metadata [String, nil] explicit resource metadata URL hint
           # @param https_validator [Proc] callback to validate HTTPS usage
           # @return [String] authorization URL for user to visit
-          def start(server_url, redirect_uri, scope, resource_metadata: nil, https_validator: nil)
+          def start(server_url, redirect_uri, scope, resource_metadata: nil, https_validator: nil, authorization_params: {})
             logger.debug("Starting OAuth authorization flow for #{server_url}")
 
             # 1. Discover authorization server
@@ -57,7 +57,8 @@ module RubyLLM
               scope,
               session[:state],
               session[:pkce],
-              server_url
+              server_url,
+              authorization_params
             )
 
             logger.debug("Authorization URL: #{auth_url}")

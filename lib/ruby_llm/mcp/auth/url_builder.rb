@@ -77,9 +77,11 @@ module RubyLLM
         # @param state [String] CSRF state
         # @param pkce [PKCE] PKCE parameters
         # @param resource [String] resource indicator (RFC 8707)
+        # @param extra_params [Hash] provider-specific parameters (e.g. access_type, prompt); never override the ones above
         # @return [String] authorization URL
-        def self.build_authorization_url(authorization_endpoint, client_id, redirect_uri, scope, state, pkce, resource) # rubocop:disable Metrics/ParameterLists
-          params = {
+        def self.build_authorization_url(authorization_endpoint, client_id, redirect_uri, scope, state, pkce, resource, # rubocop:disable Metrics/ParameterLists
+                                         extra_params = {})
+          params = (extra_params || {}).transform_keys(&:to_sym).merge({
             response_type: "code",
             client_id: client_id,
             redirect_uri: redirect_uri,
@@ -88,7 +90,7 @@ module RubyLLM
             code_challenge: pkce.code_challenge,
             code_challenge_method: pkce.code_challenge_method, # S256
             resource: resource # RFC 8707 - Resource Indicators
-          }.compact
+          }).compact
 
           uri = URI.parse(authorization_endpoint)
           uri.query = URI.encode_www_form(params)

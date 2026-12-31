@@ -116,6 +116,25 @@ RSpec.describe RubyLLM::MCP::Auth::UrlBuilder do
 
       expect(params).not_to have_key("scope")
     end
+
+    it "adds provider-specific parameters without overriding the standard ones" do # rubocop:disable RSpec/MultipleExpectations
+      url = described_class.build_authorization_url(
+        "https://auth.example.com/authorize",
+        "client123",
+        "http://localhost:8080/callback",
+        nil,
+        "state456",
+        pkce,
+        "https://mcp.example.com/api",
+        { access_type: "offline", "prompt" => "consent", state: "evil" }
+      )
+
+      params = URI.decode_www_form(URI.parse(url).query).to_h
+
+      expect(params["access_type"]).to eq("offline")
+      expect(params["prompt"]).to eq("consent")
+      expect(params["state"]).to eq("state456")
+    end
   end
 
   describe ".get_authorization_base_url" do
